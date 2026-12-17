@@ -1,0 +1,4 @@
+kokoro-onnx==0.6.1
+mcp==1.30.0
+numpy>=2,<3
+pydantic>=2,<3

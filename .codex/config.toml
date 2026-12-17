@@ -1,0 +1,4 @@
+[mcp_servers.story_reader]
+command = '.venv\Scripts\python.exe'
+args = ['story_reader.py']
+tool_timeout_sec = 180
