@@ -1,3 +1,6 @@
+import argparse
+import asyncio
+import json
 import sys
 import wave
 from contextlib import redirect_stdout
@@ -6,6 +9,7 @@ from typing import Annotated, Literal, get_args
 from uuid import uuid4
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 import numpy as np
 from pydantic import BaseModel, Field
@@ -222,5 +226,30 @@ def render_story(
     )
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Serve StoryCast over MCP or render a local JSON script.")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--list-voices", action="store_true", help="Print the voice catalog as JSON.")
+    actions.add_argument(
+        "--render-json", type=Path, metavar="FILE",
+        help="Render a JSON file containing render_story arguments.",
+    )
+    options = parser.parse_args()
+
+    if options.list_voices:
+        print(json.dumps(list_story_voices(), indent=2))
+    elif options.render_json:
+        try:
+            arguments = json.loads(options.render_json.read_text(encoding="utf-8-sig"))
+            if not isinstance(arguments, dict):
+                raise ValueError("Expected a JSON object containing render_story arguments.")
+            _, result = asyncio.run(mcp.call_tool("render_story", arguments))
+        except (OSError, ValueError, ToolError) as error:
+            parser.exit(1, f"{parser.prog}: {error}\n")
+        print(json.dumps(result, indent=2))
+    else:
+        mcp.run(transport="stdio")
+
+
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    main()
