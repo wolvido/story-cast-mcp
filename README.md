@@ -11,6 +11,28 @@ Turn a short English story into a single WAV with a narrator and distinct voices
 
 StoryCast uses Kokoro for speech and has no provider-specific API or API key requirement. It receives the cast and labeled dialogue from your app or JSON file.
 
+## Install as a standalone MCP server
+
+Install the project into a Python 3.12 environment. This creates a `storycast-mcp` launcher for any client that can start a local MCP server.
+
+~~~powershell
+pip install .
+storycast-mcp --setup
+~~~
+
+The one-time setup retrieves and verifies the Kokoro files. An installed copy uses `~/.storycast` for model files and generated audio. Set `STORYCAST_DATA_DIR` to use a different data directory, including an existing checkout with downloaded weights. The setting must be the same for setup and the running server.
+
+Choose the connection your MCP client supports:
+
+| Client transport | Connect |
+| --- | --- |
+| Local stdio | Register `storycast-mcp` as the server command with no arguments. If the launcher is outside the client's PATH, use its absolute path. The client starts it when needed. |
+| Streamable HTTP | Start `storycast-mcp --http` once and register `http://127.0.0.1:8765/mcp` as the server URL. Use `storycast-mcp --http 9000` to select another port. |
+
+After registering either connection, ask your model to read a story. The app makes the MCP tools available in the conversation. The loopback HTTP URL is for clients on the same computer. A cloud-hosted client needs a reachable connection to the server.
+
+To build a wheel for distribution, run `pip wheel --no-deps --wheel-dir dist .` from the checkout. Install the resulting wheel with `pip install <wheel-file>`, then run the same one-time model setup.
+
 ## Quick start on Windows
 
 ### 1. Clone and install
@@ -73,6 +95,12 @@ Sarah looked at James. "Where have you been?"
 
 The narrator reads the prose and dialogue tags. Sarah and James read only their quoted lines. StoryCast writes the result to `output/story-<id>.wav` and returns the absolute path, duration, and final cast.
 
+### Compile a long story
+
+For source text over 5,000 characters, ask your MCP app to use `compile_story` with the complete story and one cast. StoryCast splits the script near paragraph or sentence boundaries, renders sections in order, and joins them into one WAV. It returns a job ID immediately so a long render does not have to finish within one tool call.
+
+Keep the MCP connection open. Ask the app to check `compilation_status` with the job ID for progress and the finished WAV path. To stop, ask it to call `cancel_compilation`. The compiler stops at a section boundary and discards the incomplete WAV. A long render can take minutes, depending on the story length and your hardware.
+
 ## Choose voices and review the cast
 
 - **Browse narrator voices.** Ask “Show me the Story Reader narrator voices.” The catalog includes preset IDs, American or British pronunciation, and rough pitch and pace comparisons measured on a shared line.
@@ -89,6 +117,9 @@ StoryCast compares the labeled passages against the source before rendering. Tha
 | --- | --- | --- |
 | `list_story_voices` | None | The 28 English preset IDs with accent, register, sample pitch and duration, and casting priority |
 | `render_story` | Original `story`, ordered `segments`, optional `voices` and `narrator_voice` | `audio_path`, `duration_seconds`, and the resolved `voices` mapping |
+| `compile_story` | Same arguments as `render_story`, with longer source text accepted | `job_id`, status, and section count |
+| `compilation_status` | `job_id` | Progress, error if any, and WAV result on completion |
+| `cancel_compilation` | `job_id` | Current job status after requesting cancellation |
 
 For clients calling `render_story` directly, send arguments in this format.
 
@@ -148,7 +179,7 @@ The command prints the WAV path, duration, and resolved cast as JSON. You can al
 
 ## Scope and privacy
 
-- One English scene per render, up to 5,000 characters and 28 distinct speakers including the narrator.
+- `render_story` and `--render-json` accept up to 5,000 characters per call. `compile_story` handles longer English scripts through MCP. Each render uses up to 28 distinct speakers including the narrator.
 - Voice assignments apply to one render. To keep a cast across chapters, reuse the previous mapping.
 - Speech synthesis and WAV storage are local. Speaker attribution and casting happen in the model you choose. If you use a cloud-hosted model, that provider receives the story.
 - The checkout contains the server and configuration. Model files, Python environments, and generated audio are kept out of Git.

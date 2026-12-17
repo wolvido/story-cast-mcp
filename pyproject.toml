@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storycast-mcp"
+version = "0.1.0"
+description = "Context-aware story narration with Kokoro and MCP"
+readme = "README.md"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[project.scripts]
+storycast-mcp = "story_reader:main"
+
+[tool.setuptools]
+py-modules = ["story_reader"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
